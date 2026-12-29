@@ -6,7 +6,7 @@
 
 /* ------------------------------------------------------------------ config */
 const BASE = 'https://momtale-reader.github.io/momtale-v3/';
-const V = '1';
+const V = '2';
 const PERF = /[?&]perf=1/.test(location.search);
 const T0 = performance.now();
 function log(){ if(PERF) console.log.apply(console, ['[perf]'].concat([].slice.call(arguments))); }
@@ -746,7 +746,57 @@ $('bmBtn').addEventListener('click',()=>{
   setTimeout(()=>{ d.classList.add('out'); setTimeout(()=>d.remove(),400); },1800);
 });
 $('bmAdd').addEventListener('click',addBm);
-$('rfBtn').addEventListener('click',()=>{ location.replace(location.pathname+'?r='+Date.now()); });
+/* force refresh: drop every cache that can serve an old build, keep his place.
+   Service worker, Cache API and the parsed-book store go; reading position, bookmarks,
+   font size and ambience levels stay. */
+function idbClear(){
+  return new Promise(res=>{
+    try{
+      const r=indexedDB.open('mbf-data',1);
+      r.onsuccess=()=>{
+        try{
+          const db=r.result;
+          if(!db.objectStoreNames.contains('data')){ res(false); return; }
+          const tx=db.transaction('data','readwrite');
+          tx.objectStore('data').clear();
+          tx.oncomplete=()=>res(true); tx.onerror=()=>res(false);
+        }catch(e){ res(false); }
+      };
+      r.onerror=()=>res(false);
+    }catch(e){ res(false); }
+  });
+}
+async function forceRefresh(){
+  const btn=$('forceBtn'), lbl=$('forceLbl');
+  if(btn) btn.classList.add('busy');
+  if(lbl) lbl.textContent='بيحدّث…';
+  try{ save(); }catch(e){}
+  try{
+    if('serviceWorker' in navigator){
+      const regs=await navigator.serviceWorker.getRegistrations();
+      for(const r of regs){ try{ await r.unregister(); }catch(e){} }
+    }
+  }catch(e){}
+  try{
+    if(window.caches && caches.keys){
+      const keys=await caches.keys();
+      for(const k of keys){ try{ await caches.delete(k); }catch(e){} }
+    }
+  }catch(e){}
+  try{ await idbClear(); }catch(e){}
+  try{
+    const base=location.pathname;
+    await Promise.all(['','style.css','app.js','worker.js'].map(p=>
+      fetch(base+p+(p?'?v='+V:''),{cache:'reload'}).catch(()=>null)));
+  }catch(e){}
+  try{
+    const u=new URL(location.href);
+    u.searchParams.set('r',String(Date.now()));
+    location.replace(u.toString());
+  }catch(e){ location.reload(); }
+}
+$('rfBtn').addEventListener('click',forceRefresh);
+$('forceBtn').addEventListener('click',forceRefresh);
 
 /* font size */
 const FSS=[1.16,1.30,1.44,1.60];
