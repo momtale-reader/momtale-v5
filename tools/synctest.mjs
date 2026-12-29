@@ -12,7 +12,7 @@ const N = (process.argv.find(a=>a.startsWith('--n='))||'--n=40').slice(4)|0;
 
 const truth = await loadTruth();
 const T = truth.TOTAL;
-const base = u => (u||'').split('/').pop();
+const base = u => (u||'').split('?')[0].split('/').pop();
 
 let seed=1234567;
 const rnd=()=>{ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; };

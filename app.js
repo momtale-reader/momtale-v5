@@ -6,7 +6,10 @@
 
 /* ------------------------------------------------------------------ config */
 const BASE = 'https://momtale-reader.github.io/momtale-v3/';
-const V = '2';
+const V = '3';
+/* Bump AUDIO_V whenever the audio in momtale-v3 changes. It goes on every audio URL, so a new
+   value makes every browser fetch fresh bytes by itself - no button, no waiting for a cache to expire. */
+const AUDIO_V = '5619f24';
 const PERF = /[?&]perf=1/.test(location.search);
 const T0 = performance.now();
 function log(){ if(PERF) console.log.apply(console, ['[perf]'].concat([].slice.call(arguments))); }
@@ -32,6 +35,10 @@ function hash(s){
   return h.toString(36);
 }
 function absUrl(u){ try{ return new URL(u, BASE).href; }catch(e){ return u; } }
+function withAudioV(u){
+  if(!u) return u;
+  return u + (u.indexOf('?')>=0?'&':'?') + 'v=' + encodeURIComponent(AUDIO_V);
+}
 const $ = id => document.getElementById(id);
 
 /* ------------------------------------------------------------------ elements */
@@ -848,7 +855,7 @@ function ambSet(id,v){
   let n=ambNodes[id];
   if(!n){
     const el=new Audio(); el.loop=true; el.preload='none'; el.crossOrigin='anonymous';
-    el.src=BASE+'audio/ambient/'+id+'.mp3';
+    el.src=withAudioV(BASE+'audio/ambient/'+id+'.mp3');
     let src=null;
     try{ src=ctx.createMediaElementSource(el); }catch(e){ src=null; }
     const g=ctx.createGain(); g.gain.value=0;
@@ -904,7 +911,7 @@ async function boot(){
   }catch(e){ log('segments failed',e.message); }
   const segArr=jsonAfter(segText);
   if(Array.isArray(segArr)){
-    SEG=segArr.filter(s=>Array.isArray(s)&&s.length>=3).map(s=>[+s[0],+s[1],absUrl(s[2])]);
+    SEG=segArr.filter(s=>Array.isArray(s)&&s.length>=3).map(s=>[+s[0],+s[1],withAudioV(absUrl(s[2]))]);
     starts=SEG.map(s=>s[0]);
     TOTAL=SEG.length?SEG[SEG.length-1][1]:0;
     ttot.textContent=fmt(TOTAL);
